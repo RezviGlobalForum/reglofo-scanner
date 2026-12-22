@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>ReGloFo Event Gate QR Scanner</title>
+  <style>
+    :root {
+      --g-dark: #065f46;
+      --g-mid: #047857;
+      --g-light: #10b981;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Bengali", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 36px;
+    }
+    .topbar {
+      background: linear-gradient(135deg, var(--g-dark), #0f766e);
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 14px rgba(6, 95, 70, 0.22);
+    }
+    .topbar h1 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.25; }
+    .topbar small { display: block; font-size: 11.5px; opacity: 0.88; font-weight: 500; }
+    .net-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      white-space: nowrap;
+    }
+    .net-pill.offline { background: #b91c1c; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--g-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--g-mid); }
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--g-dark); color: #fff; width: 100%; }
+    .btn-emerald { background: var(--g-light); color: #fff; }
+    .btn-outline { background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1; }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-row .btn { flex: 1; min-width: 120px; }
+    .scanner-box {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0f172a;
+      min-height: 230px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #camVideo { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+    #qrReaderFallback { width: 100%; }
+    .cam-idle { color: #cbd5e1; text-align: center; padding: 26px 14px; font-size: 13px; }
+    .scan-frame {
+      position: absolute;
+      inset: 18%;
+      border: 3px solid rgba(16, 185, 129, 0.9);
+      border-radius: 14px;
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+    }
+    .result {
+      border-radius: 14px;
+      padding: 14px;
+      border: 2px solid var(--border);
+      display: none;
+      margin-top: 10px;
+    }
+    .result.show { display: block; }
+    .result.ok { background: #ecfdf5; border-color: var(--ok); color: #065f46; }
+    .result.warn { background: #fffbeb; border-color: var(--warn); color: #78350f; }
+    .result.bad { background: #fef2f2; border-color: var(--bad); color: #7f1d1d; }
+    .result h3 { margin: 0 0 6px; font-size: 16px; }
+    .meta { font-size: 13px; line-height: 1.55; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat strong { display: block; font-size: 20px; color: var(--g-dark); }
+    .stat span { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 12.5px;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-dup { background: #fef3c7; color: #92400e; }
+    .b-bad { background: #fee2f2; color: #991b1b; }
+    .b-off { background: #e0e7ff; color: #3730a3; }
+    details summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #475569;
+      user-select: none;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      z-index: 99;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>🎟️ ReGloFo Gate QR Scanner</h1>
+      <small id="statusSub">Admin Panel ছাড়াই সরাসরি চেক-ইন</small>
+    </div>
+    <div class="net-pill" id="netPill">● Online</div>
+  </header>
+
+  <main class="wrap">
+    <div class="stats">
+      <div class="stat"><strong id="stOk">0</strong><span>সফল স্ক্যান</span></div>
+      <div class="stat"><strong id="stDup">0</strong><span>ডুপ্লিকেট / ব্লক</span></div>
+      <div class="stat"><strong id="stQueue">0</strong><span>অফলাইন কিউ</span></div>
+    </div>
+
+    <section class="card">
+      <div class="card-title">
+        <span>⚙️ কাউন্টার সেটিংস (ফোনে সেভ থাকে)</span>
+        <button class="btn btn-outline" id="toggleCfgBtn" style="padding:5px 10px;font-size:11.5px;" type="button">লুকান</button>
+      </div>
+      <div id="cfgBody">
+        <div class="grid2" style="margin-bottom:8px;">
+          <div>
+            <label for="pinInput">ভলান্টিয়ার রোল PIN</label>
+            <input id="pinInput" type="password" inputmode="numeric" placeholder="যেমন: 2026" />
+          </div>
+          <div>
+            <label for="stageSelect">কাউন্টার / স্টেজ</label>
+            <select id="stageSelect">
+              <option value="entry">গেট এন্ট্রি (Entry)</option>
+              <option value="reentry">রি-এন্ট্রি (Re-Entry)</option>
+              <option value="exit">এক্সিট (Exit)</option>
+              <option value="snack">নাস্তা (Snack)</option>
+              <option value="lunch">দুপুরের খাবার (Lunch)</option>
+              <option value="gift">গিফট কিট (Gift)</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label for="gateInput">নির্ধারিত গেট (ঐচ্ছিক — খালি রাখলে সব গেট)</label>
+          <input id="gateInput" type="text" placeholder="যেমন: গেট-১ বা গেট-২" />
+        </div>
+        <details style="margin-bottom:8px;">
+          <summary>অ্যাডভান্সড: Apps Script API URL</summary>
+          <div style="margin-top:6px;">
+            <input id="apiInput" type="url" value="https://script.google.com/macros/s/AKfycbx6saiAWDohqexjLKeQ_crtmIq8wN84OiTcifR2C3KCXTpUTDL2OT08ROay4hM3I1Cn/exec" />
+          </div>
+        </details>
+        <button class="btn btn-primary" id="saveCfgBtn" type="button">💾 সেটিংস সেভ করুন</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>📷 QR কোড স্ক্যানার</span>
+        <span id="camState" style="font-size:11.5px;color:var(--muted);">বন্ধ আছে</span>
+      </div>
+      <div class="scanner-box" id="scannerBox">
+        <video id="camVideo" playsinline muted style="display:none;"></video>
+        <div id="qrReaderFallback" style="display:none;"></div>
+        <div class="scan-frame" id="scanFrame" style="display:none;"></div>
+        <div class="cam-idle" id="camIdle">
+          ক্যামেরা চালু করতে নিচের <strong>"ক্যামেরা চালু করুন"</strong> বাটনে চাপ দিন।
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-emerald" id="startCamBtn" type="button">▶ ক্যামেরা চালু করুন</button>
+        <button class="btn btn-danger" id="stopCamBtn" type="button" style="display:none;">⏹ ক্যামেরা বন্ধ</button>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="manualCode">অথবা হাতে পাস কোড লিখুন</label>
+        <div style="display:flex;gap:8px;">
+          <input id="manualCode" type="text" placeholder="যেমন: EVT-2026-001" />
+          <button class="btn btn-primary" id="manualCheckBtn" style="width:auto;min-width:96px;" type="button">যাচাই</button>
+        </div>
+      </div>
+
+      <div class="result" id="resultBox"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>🔄 অফলাইন সিঙ্ক ও সাম্প্রতিক স্ক্যান</span>
+        <button class="btn btn-outline" id="syncBtn" style="padding:6px 12px;font-size:12px;" type="button">সিঙ্ক করুন (0)</button>
+      </div>
+      <div id="historyList"><div style="color:var(--muted);font-size:12.5px;">এখনো কোনো স্ক্যান করা হয়নি।</div></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const KEY_CFG = "rgf_standalone_scanner_cfg_v1";
+      const KEY_QUEUE = "rgf_standalone_scanner_queue_v1";
+      const KEY_HIST = "rgf_standalone_scanner_hist_v1";
+      const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbx6saiAWDohqexjLKeQ_crtmIq8wN84OiTcifR2C3KCXTpUTDL2OT08ROay4hM3I1Cn/exec';
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+      let stream = null;
+      let scanTimer = null;
+      let html5Qr = null;
+      let lastToken = "";
+      let lastScanAt = 0;
+      let okCount = 0;
+      let dupCount = 0;
+      let busy = false;
+
+      function loadJson(key, fallback) {
+        try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; }
+        catch (e) { return fallback; }
+      }
+      function saveJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+      function toast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+      function beep(type) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(type === "ok" ? [70] : [120, 60, 120]);
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === "ok" ? "sine" : "sawtooth";
+          osc.frequency.value = type === "ok" ? 880 : 240;
+          gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, type === "ok" ? 130 : 260);
+        } catch (e) {}
+      }
+
+      function getCfg() {
+        return {
+          pin: ($("pinInput").value || "").trim(),
+          stage: $("stageSelect").value || "entry",
+          gate: ($("gateInput").value || "").trim(),
+          api: ($("apiInput").value || DEFAULT_API).trim()
+        };
+      }
+      function saveCfg() {
+        const cfg = getCfg();
+        saveJson(KEY_CFG, cfg);
+        $("statusSub").textContent = "স্টেজ: " + cfg.stage.toUpperCase() + (cfg.gate ? " • " + cfg.gate : "");
+        toast("✓ কাউন্টার সেটিংস সেভ হয়েছে");
+      }
+      function restoreCfg() {
+        const cfg = loadJson(KEY_CFG, { pin: "", stage: "entry", gate: "", api: DEFAULT_API });
+        $("pinInput").value = cfg.pin || "";
+        $("stageSelect").value = cfg.stage || "entry";
+        $("gateInput").value = cfg.gate || "";
+        $("apiInput").value = cfg.api || DEFAULT_API;
+        $("statusSub").textContent = "স্টেজ: " + (cfg.stage || "entry").toUpperCase() + (cfg.gate ? " • " + cfg.gate : "");
+      }
+
+      function updateNetUi() {
+        const on = navigator.onLine;
+        const p = $("netPill");
+        p.textContent = on ? "● Online" : "● Offline";
+        p.classList.toggle("offline", !on);
+      }
+      function updateStats() {
+        const q = loadJson(KEY_QUEUE, []);
+        $("stOk").textContent = String(okCount);
+        $("stDup").textContent = String(dupCount);
+        $("stQueue").textContent = String(q.length);
+        $("syncBtn").textContent = "সিঙ্ক করুন (" + q.length + ")";
+      }
+      function renderHistory() {
+        const hist = loadJson(KEY_HIST, []);
+        if (!hist.length) {
+          $("historyList").innerHTML = '<div style="color:var(--muted);font-size:12.5px;">এখনো কোনো স্ক্যান করা হয়নি।</div>';
+          return;
+        }
+        $("historyList").innerHTML = hist.slice(0, 12).map((h) => {
+          const cls = h.kind === "ok" ? "b-ok" : (h.kind === "dup" ? "b-dup" : (h.kind === "off" ? "b-off" : "b-bad"));
+          return '<div class="history-item"><div><strong>' + esc(h.label) + '</strong><div style="color:#64748b;font-size:11px;">' + esc(h.stage) + ' • ' + esc(h.time) + '</div></div><span class="badge ' + cls + '">' + esc(h.badge) + '</span></div>';
+        }).join("");
+      }
+      function pushHistory(label, stage, badge, kind) {
+        const hist = loadJson(KEY_HIST, []);
+        const t = new Date().toLocaleTimeString("bn-BD", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        hist.unshift({ label, stage, badge, kind, time: t });
+        saveJson(KEY_HIST, hist.slice(0, 40));
+        renderHistory();
+      }
+      function showResult(kind, title, htmlBody) {
+        const box = $("resultBox");
+        box.className = "result show " + kind;
+        box.innerHTML = "<h3>" + esc(title) + "</h3><div class='meta'>" + htmlBody + "</div>";
+      }
+      function queueOffline(qrToken, stage) {
+        const q = loadJson(KEY_QUEUE, []);
+        q.push({ qrToken, stage, ts: new Date().toISOString() });
+        saveJson(KEY_QUEUE, q);
+        updateStats();
+        beep("ok");
+        showResult("warn", "📴 অফলাইনে কিউতে রাখা হয়েছে", "কোড: <strong>" + esc(qrToken.split("|")[0]) + "</strong><br/>নেট এলে অটোমেটিক বা 'সিঙ্ক করুন' বাটনে চাপলে Google Sheet-এ চলে যাবে।");
+        pushHistory(qrToken.split("|")[0], stage, "QUEUED", "off");
+      }
+
+      async function handleScan(rawToken) {
+        const tok = String(rawToken || "").trim();
+        if (!tok || busy) return;
+        const now = Date.now();
+        if (tok === lastToken && (now - lastScanAt) < 2800) return;
+        lastToken = tok;
+        lastScanAt = now;
+
+        const cfg = getCfg();
+        if (!cfg.pin) {
+          beep("bad");
+          showResult("bad", "⚠️ ভলান্টিয়ার PIN দিন", "প্রথমে ওপরে কাউন্টার সেটিংস-এ আপনার রোল PIN লিখে সেভ করুন।");
+          return;
+        }
+        if (!cfg.api) {
+          showResult("bad", "⚠️ API URL পাওয়া যায়নি", "অ্যাডভান্সড সেটিংসে Apps Script API URL বসান।");
+          return;
+        }
+        if (!navigator.onLine) {
+          queueOffline(tok, cfg.stage);
+          return;
+        }
+
+        busy = true;
+        showResult("warn", "⏳ যাচাই হচ্ছে...", "কোড: <strong>" + esc(tok.split("|")[0]) + "</strong>");
+        try {
+          const res = await fetch(cfg.api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "eventCheckIn",
+              qrToken: tok,
+              stage: cfg.stage,
+              pin: cfg.pin,
+              activeGate: cfg.gate
+            })
+          });
+          const data = await res.json();
+          const p = data.pass || {};
+          const guestInfo = p.name
+            ? ("অতিথি: <strong>" + esc(p.name) + "</strong><br/>কোড: " + esc(p.code || tok.split("|")[0]) +
+               (p.category ? " • ক্যাটাগরি: " + esc(p.category) : "") +
+               (p.gate ? "<br/>গেট: " + esc(p.gate) : "") +
+               (p.seatZone ? " • সিট: " + esc(p.seatZone) : "") +
+               (p.foodPref ? "<br/>খাবার: " + esc(p.foodPref) : ""))
+            : ("কোড: <strong>" + esc(tok.split("|")[0]) + "</strong>");
+
+          if (data && data.ok) {
+            okCount++;
+            beep("ok");
+            showResult("ok", "✅ সফল চেক-ইন (" + cfg.stage.toUpperCase() + ")", guestInfo);
+            pushHistory(p.name || p.code || tok.split("|")[0], cfg.stage, "OK", "ok");
+          } else if (data && data.status === "DUPLICATE") {
+            dupCount++;
+            beep("bad");
+            showResult("warn", "⚠️ ডুপ্লিকেট স্ক্যান!", esc(data.error || "আগেই স্ক্যান করা হয়েছে।") + "<br/>" + guestInfo);
+            pushHistory(p.name || p.code || tok.split("|")[0], cfg.stage, "DUPLICATE", "dup");
+          } else {
+            dupCount++;
+            beep("bad");
+            showResult("bad", "🚫 অনুমোদিত নয় (" + esc(data.status || "ERROR") + ")", esc(data.error || "যাচাই করা যায়নি।") + "<br/>" + guestInfo);
+            pushHistory(p.name || p.code || tok.split("|")[0], cfg.stage, data.status || "ERR", "bad");
+          }
+        } catch (err) {
+          queueOffline(tok, cfg.stage);
+        } finally {
+          busy = false;
+          updateStats();
+        }
+      }
+
+      async function syncQueue() {
+        const q = loadJson(KEY_QUEUE, []);
+        if (!q.length) { toast("সিঙ্ক করার মতো কিছু নেই"); return; }
+        const cfg = getCfg();
+        if (!cfg.pin) { toast("আগে ভলান্টিয়ার PIN দিন"); return; }
+        if (!navigator.onLine) { toast("ইন্টারনেট সংযোগ নেই"); return; }
+        $("syncBtn").disabled = true;
+        $("syncBtn").textContent = "সিঙ্ক হচ্ছে...";
+        try {
+          const res = await fetch(cfg.api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "syncEventCheckIns",
+              pin: cfg.pin,
+              items: q
+            })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            saveJson(KEY_QUEUE, []);
+            toast("✓ সিঙ্ক সম্পন্ন! (" + (data.synced ?? q.length) + "টি)");
+            beep("ok");
+          } else {
+            toast(data.error || "সিঙ্ক ব্যর্থ হয়েছে");
+          }
+        } catch (e) {
+          toast("নেটওয়ার্ক এরর — পরে আবার চেষ্টা করুন");
+        } finally {
+          $("syncBtn").disabled = false;
+          updateStats();
+        }
+      }
+
+      async function startCamera() {
+        $("camIdle").style.display = "none";
+        $("startCamBtn").style.display = "none";
+        $("stopCamBtn").style.display = "inline-flex";
+        $("camState").textContent = "চালু হচ্ছে...";
+
+        if ("BarcodeDetector" in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+            const video = $("camVideo");
+            video.srcObject = stream;
+            video.style.display = "block";
+            $("scanFrame").style.display = "block";
+            await video.play();
+            const detector = new BarcodeDetector({ formats: ["qr_code"] });
+            $("camState").textContent = "স্ক্যানের জন্য প্রস্তুত";
+            scanTimer = setInterval(async () => {
+              if (video.readyState < 2 || busy) return;
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length && codes[0].rawValue) {
+                  handleScan(codes[0].rawValue);
+                }
+              } catch (e) {}
+            }, 260);
+            return;
+          } catch (e) {
+            stopCamera();
+            showResult("bad", "ক্যামেরা চালু করা যায়নি", "ব্রাউজারে ক্যামেরা পারমিশন দিন এবং পেজটি <strong>https://</strong> লিংক থেকে ওপেন করুন।");
+            return;
+          }
+        }
+
+        // Fallback for Safari/older browsers using html5-qrcode CDN
+        $("qrReaderFallback").style.display = "block";
+        if (!window.Html5Qrcode) {
+          const s = document.createElement("script");
+          s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+          s.onload = () => startFallbackQr();
+          s.onerror = () => {
+            stopCamera();
+            showResult("bad", "QR স্ক্যানার লোড হয়নি", "ইন্টারনেট চেক করুন অথবা নিচে হাতে কোড লিখে যাচাই করুন।");
+          };
+          document.head.appendChild(s);
+        } else {
+          startFallbackQr();
+        }
+      }
+
+      function startFallbackQr() {
+        try {
+          html5Qr = new Html5Qrcode("qrReaderFallback");
+          html5Qr.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            (decodedText) => handleScan(decodedText),
+            () => {}
+          ).then(() => {
+            $("camState").textContent = "স্ক্যানের জন্য প্রস্তুত";
+          }).catch(() => {
+            stopCamera();
+            showResult("bad", "ক্যামেরা চালু করা যায়নি", "পারমিশন চেক করুন বা নিচে হাতে কোড লিখুন।");
+          });
+        } catch (e) { stopCamera(); }
+      }
+
+      function stopCamera() {
+        if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = null;
+        }
+        if (html5Qr) {
+          try { html5Qr.stop().then(() => html5Qr.clear()).catch(() => {}); } catch (e) {}
+          html5Qr = null;
+        }
+        $("camVideo").style.display = "none";
+        $("scanFrame").style.display = "none";
+        $("qrReaderFallback").style.display = "none";
+        $("camIdle").style.display = "block";
+        $("startCamBtn").style.display = "inline-flex";
+        $("stopCamBtn").style.display = "none";
+        $("camState").textContent = "বন্ধ আছে";
+      }
+
+      $("saveCfgBtn").addEventListener("click", saveCfg);
+      $("toggleCfgBtn").addEventListener("click", () => {
+        const body = $("cfgBody");
+        const hide = body.style.display !== "none";
+        body.style.display = hide ? "none" : "block";
+        $("toggleCfgBtn").textContent = hide ? "দেখান" : "লুকান";
+      });
+      $("startCamBtn").addEventListener("click", startCamera);
+      $("stopCamBtn").addEventListener("click", stopCamera);
+      $("manualCheckBtn").addEventListener("click", () => {
+        const val = ($("manualCode").value || "").trim();
+        if (val) { handleScan(val); $("manualCode").value = ""; }
+      });
+      $("manualCode").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          $("manualCheckBtn").click();
+        }
+      });
+      $("syncBtn").addEventListener("click", syncQueue);
+      window.addEventListener("online", () => { updateNetUi(); syncQueue(); });
+      window.addEventListener("offline", updateNetUi);
+
+      restoreCfg();
+      updateNetUi();
+      updateStats();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
